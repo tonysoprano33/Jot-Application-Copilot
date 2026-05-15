@@ -1,0 +1,257 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Profile {
+  id               String               @id @default(cuid())
+  name             String
+  email            String               @unique
+  location         String
+  country          String
+  englishLevel     String
+  linkedinUrl      String?
+  githubUrl        String?
+  portfolioUrl     String?
+  summary          String
+  createdAt        DateTime             @default(now())
+  updatedAt        DateTime             @updatedAt
+  preference       ProfilePreference?
+  projects         Project[]
+  cvVariants       CvVariant[]
+  answerTemplates  AnswerTemplate[]
+  automationSettings AutomationSettings?
+  jobScores        JobScore[]
+  applications     Application[]
+}
+
+model AutomationSettings {
+  id                   String   @id @default(cuid())
+  profileId            String   @unique
+  linkedInEmail        String?
+  linkedInPassword     String?
+  dryRun               Boolean?
+  headless             Boolean?
+  autopilotEnabled     Boolean?
+  autopilotIntervalMinutes Int?
+  autopilotExecuteApply Boolean?
+  autopilotLastTickAt  DateTime?
+  autopilotLastStatus  String?
+  autopilotLastMessage String?
+  realApplyAcknowledged Boolean?
+  phoneNumber          String?
+  expectedSalary       String?
+  workAuthorization    String?
+  noticePeriod         String?
+  coverLetter          String?
+  linkedInHeadline     String?
+  yearsPython          String?
+  yearsSql             String?
+  yearsExcel           String?
+  willingToRelocate    String?
+  contractorPreference String?
+  sponsorshipNeeded    String?
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+  profile              Profile  @relation(fields: [profileId], references: [id], onDelete: Cascade)
+}
+
+model ProfilePreference {
+  id                    String   @id @default(cuid())
+  profileId             String   @unique
+  remoteOnly            Boolean  @default(true)
+  allowHybrid           Boolean  @default(false)
+  maxSeniority          String
+  minSalaryUsd          Int?
+  preferredRolesJson    String
+  preferredCompaniesJson String   @default("[]")
+  blockedCompaniesJson   String   @default("[]")
+  blockedKeywordsJson   String
+  preferredKeywordsJson String
+  blockedCountriesJson  String
+  notes                 String?
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+  profile               Profile  @relation(fields: [profileId], references: [id], onDelete: Cascade)
+}
+
+model Project {
+  id        String   @id @default(cuid())
+  profileId String
+  name      String
+  category  String
+  summary   String
+  stack     String
+  evidence  String?
+  priority  Int      @default(0)
+  url       String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  profile   Profile  @relation(fields: [profileId], references: [id], onDelete: Cascade)
+}
+
+model AnswerTemplate {
+  id        String   @id @default(cuid())
+  profileId String
+  key       String
+  label     String
+  value     String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  profile   Profile  @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@unique([profileId, key])
+}
+
+model CvVariant {
+  id         String   @id @default(cuid())
+  profileId  String
+  label      String
+  language   String
+  track      String
+  filePath   String
+  isDefault  Boolean  @default(false)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  profile    Profile  @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  scores     JobScore[]
+  applications Application[]
+}
+
+model JobSource {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  baseUrl   String
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  jobs      Job[]
+  searches  SavedSearch[]
+}
+
+model Job {
+  id                  String        @id @default(cuid())
+  sourceId            String
+  sourceJobId         String
+  title               String
+  company             String
+  location            String?
+  workMode            String
+  seniority           String
+  employmentType      String?
+  salaryText          String?
+  languageRequirement String?
+  applyType           String
+  description         String
+  url                 String
+  postedAt            DateTime?
+  discoveredAt        DateTime      @default(now())
+  source              JobSource     @relation(fields: [sourceId], references: [id], onDelete: Restrict)
+  scores              JobScore[]
+  applications        Application[]
+  runLogs             RunLog[]
+
+  @@unique([sourceId, sourceJobId])
+}
+
+model JobScore {
+  id                     String    @id @default(cuid())
+  jobId                   String
+  profileId               String
+  fitScore                Float
+  technicalRisk           Float
+  englishRisk             Float
+  confidence              Float
+  recommendedCvVariantId  String?
+  decision                String
+  reason                  String
+  manualDecision          String?
+  manualDecisionReason    String?
+  manualDecisionAt        DateTime?
+  createdAt               DateTime  @default(now())
+  job                     Job       @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  profile                 Profile   @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  recommendedCvVariant    CvVariant? @relation(fields: [recommendedCvVariantId], references: [id], onDelete: SetNull)
+
+  @@unique([jobId, profileId])
+}
+
+model Application {
+  id             String              @id @default(cuid())
+  jobId          String
+  profileId      String
+  cvVariantId    String?
+  status         String
+  platform       String
+  appliedAt      DateTime?
+  decisionReason String
+  finalNotes     String?
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+  job            Job                 @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  profile        Profile             @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  cvVariant      CvVariant?          @relation(fields: [cvVariantId], references: [id], onDelete: SetNull)
+  answers        ApplicationAnswer[]
+}
+
+model ApplicationAnswer {
+  id             String      @id @default(cuid())
+  applicationId  String
+  questionText   String
+  answerText     String
+  answerType     String
+  createdAt      DateTime    @default(now())
+  application    Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+}
+
+model Run {
+  id           String   @id @default(cuid())
+  mode         String
+  startedAt    DateTime
+  finishedAt   DateTime?
+  status       String
+  jobsScanned  Int      @default(0)
+  jobsApplied  Int      @default(0)
+  jobsSkipped  Int      @default(0)
+  jobsReview   Int      @default(0)
+  logs         RunLog[]
+}
+
+model RunLog {
+  id             String   @id @default(cuid())
+  runId          String
+  jobId          String?
+  step           String
+  status         String
+  message        String
+  screenshotPath String?
+  createdAt      DateTime @default(now())
+  run            Run      @relation(fields: [runId], references: [id], onDelete: Cascade)
+  job            Job?     @relation(fields: [jobId], references: [id], onDelete: SetNull)
+}
+
+model SavedSearch {
+  id              String    @id @default(cuid())
+  sourceId        String
+  label           String
+  searchUrl       String
+  resultLimit     Int       @default(8)
+  isActive        Boolean   @default(true)
+  notes           String?
+  lastRunAt       DateTime?
+  lastStatus      String?
+  lastResultCount Int?
+  lastNewJobs     Int?
+  lastApplyCount  Int?
+  lastReviewCount Int?
+  lastSkipCount   Int?
+  lastError       String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  source          JobSource @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+
+  @@unique([sourceId, searchUrl])
+}

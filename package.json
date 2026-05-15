@@ -1,0 +1,52 @@
+{
+  "name": "job-application-copilot",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "local": "tsx scripts/local.ts",
+    "build": "next build",
+    "check": "npm run build && npm run typecheck",
+    "doctor": "tsx scripts/doctor.ts",
+    "setup": "tsx scripts/setup.ts",
+    "start": "next start",
+    "lint": "next lint",
+    "qa:ui": "npm run check && npm run smoke:ui",
+    "smoke:ui": "tsx scripts/smoke-ui.ts",
+    "typecheck": "tsc --noEmit --incremental false",
+    "generate:sample-cvs": "tsx scripts/generate-sample-cvs.ts",
+    "playwright:install": "playwright install chromium",
+    "reset-local": "tsx scripts/reset-local.ts",
+    "ingest-once": "tsx scripts/ingest-once.ts",
+    "operate-once": "tsx scripts/operate-once.ts",
+    "recover-stuck": "tsx scripts/recover-stuck.ts",
+    "run-once": "tsx scripts/run-once.ts",
+    "run-saved-searches": "tsx scripts/run-saved-searches.ts",
+    "prisma:generate": "prisma generate",
+    "prisma:push": "prisma db push",
+    "seed": "tsx scripts/seed.ts",
+    "prisma:studio": "prisma studio"
+  },
+  "dependencies": {
+    "@prisma/client": "^6.0.0",
+    "dotenv": "^17.2.3",
+    "next": "^15.0.0",
+    "playwright": "^1.54.2",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "zod": "^3.23.8"
+  },
+  "devDependencies": {
+    "eslint": "^9.16.0",
+    "eslint-config-next": "^15.0.0",
+    "@types/node": "^22.10.1",
+    "@types/react": "^19.0.2",
+    "@types/react-dom": "^19.0.2",
+    "autoprefixer": "^10.4.20",
+    "postcss": "^8.4.49",
+    "prisma": "^6.0.0",
+    "tailwindcss": "^3.4.15",
+    "tsx": "^4.20.5",
+    "typescript": "^5.7.2"
+  }
+}

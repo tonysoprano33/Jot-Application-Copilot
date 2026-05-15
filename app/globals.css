@@ -1,0 +1,245 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: light dark;
+  --page-bg:
+    radial-gradient(circle at top left, rgba(14, 165, 233, 0.12), transparent 30%),
+    radial-gradient(circle at top right, rgba(16, 185, 129, 0.1), transparent 28%),
+    radial-gradient(circle at bottom right, rgba(249, 115, 22, 0.08), transparent 24%),
+    linear-gradient(180deg, #f8fbff 0%, #f7f3ea 100%);
+  --page-fg: #0f172a;
+  --card-bg: rgba(255, 255, 255, 0.86);
+  --card-border: rgba(255, 255, 255, 0.72);
+  --soft-bg: rgba(248, 250, 252, 0.82);
+  --soft-border: rgba(226, 232, 240, 0.92);
+  --success-soft-bg: rgba(236, 253, 245, 0.94);
+  --success-soft-border: rgba(110, 231, 183, 0.78);
+  --success-soft-text: #047857;
+  --warn-soft-bg: rgba(255, 247, 237, 0.95);
+  --warn-soft-border: rgba(253, 186, 116, 0.82);
+  --warn-soft-text: #b45309;
+  --danger-soft-bg: rgba(255, 241, 242, 0.95);
+  --danger-soft-border: rgba(253, 164, 175, 0.82);
+  --danger-soft-text: #be123c;
+  --muted-text: #475569;
+  --strong-text: #0f172a;
+  --field-bg: rgba(255, 255, 255, 0.96);
+  --field-border: rgba(203, 213, 225, 0.96);
+  --primary-action: #0f766e;
+  --primary-action-hover: #0d9488;
+  --secondary-action: #0f6cbd;
+  --secondary-action-hover: #0b5ca5;
+}
+
+body {
+  min-height: 100vh;
+  background: var(--page-bg);
+  color: var(--page-fg);
+}
+
+input,
+select,
+textarea {
+  @apply w-full rounded-2xl px-4 py-3 text-sm outline-none transition focus:border-sky-400 focus:ring-2 focus:ring-sky-200;
+  border-color: var(--field-border);
+  background: var(--field-bg);
+  color: var(--strong-text);
+}
+
+label {
+  @apply text-sm font-medium;
+  color: var(--muted-text);
+}
+
+button {
+  @apply transition;
+}
+
+.shadow-card {
+  box-shadow:
+    0 28px 60px rgba(15, 23, 42, 0.08),
+    0 8px 24px rgba(14, 165, 233, 0.06);
+}
+
+.surface-soft {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.9), rgba(248, 250, 252, 0.82));
+}
+
+.surface-positive {
+  background: linear-gradient(180deg, rgba(236, 253, 245, 0.96), rgba(220, 252, 231, 0.82));
+}
+
+main section,
+main article,
+main aside,
+main details {
+  background-color: var(--card-bg);
+  border-color: var(--card-border) !important;
+}
+
+main [class*="text-slate-950"],
+main [class*="text-slate-900"] {
+  color: var(--strong-text) !important;
+}
+
+main [class*="text-slate-700"],
+main [class*="text-slate-600"],
+main [class*="text-slate-500"],
+main [class*="text-slate-400"] {
+  color: var(--muted-text) !important;
+}
+
+main [class*="bg-white/"],
+main [class*="bg-white "] {
+  background-color: var(--card-bg) !important;
+}
+
+main [class*="bg-slate-50"],
+main [class*="bg-slate-100"] {
+  background-color: var(--soft-bg) !important;
+}
+
+main [class*="bg-emerald-50"],
+main [class*="bg-emerald-100"] {
+  background-color: var(--success-soft-bg) !important;
+}
+
+main [class*="bg-amber-50"],
+main [class*="bg-amber-100"] {
+  background-color: var(--warn-soft-bg) !important;
+}
+
+main [class*="bg-rose-100"],
+main [class*="bg-rose-50"] {
+  background-color: var(--danger-soft-bg) !important;
+}
+
+main [class*="border-slate-200"],
+main [class*="border-slate-300"] {
+  border-color: var(--soft-border) !important;
+}
+
+main [class*="border-emerald-200"],
+main [class*="border-emerald-300"] {
+  border-color: var(--success-soft-border) !important;
+}
+
+main [class*="border-amber-200"],
+main [class*="border-amber-300"] {
+  border-color: var(--warn-soft-border) !important;
+}
+
+main [class*="border-rose-200"],
+main [class*="border-rose-300"] {
+  border-color: var(--danger-soft-border) !important;
+}
+
+main [class*="text-emerald-700"],
+main [class*="text-emerald-800"],
+main [class*="text-emerald-900"] {
+  color: var(--success-soft-text) !important;
+}
+
+main [class*="text-amber-700"],
+main [class*="text-amber-800"],
+main [class*="text-amber-900"] {
+  color: var(--warn-soft-text) !important;
+}
+
+main [class*="text-rose-700"],
+main [class*="text-rose-800"],
+main [class*="text-rose-900"] {
+  color: var(--danger-soft-text) !important;
+}
+
+button[class*="bg-slate-950"],
+a[class*="bg-slate-950"] {
+  background-color: var(--secondary-action) !important;
+}
+
+button[class*="bg-slate-950"]:hover,
+a[class*="bg-slate-950"]:hover,
+button[class*="hover:bg-slate-800"]:hover,
+a[class*="hover:bg-slate-800"]:hover {
+  background-color: var(--secondary-action-hover) !important;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page-bg:
+      radial-gradient(circle at top left, rgba(14, 165, 233, 0.22), transparent 28%),
+      radial-gradient(circle at top right, rgba(16, 185, 129, 0.16), transparent 24%),
+      radial-gradient(circle at bottom right, rgba(249, 115, 22, 0.14), transparent 22%),
+      linear-gradient(180deg, #08111f 0%, #101926 100%);
+    --page-fg: #e5eef8;
+    --card-bg: rgba(12, 19, 32, 0.9);
+    --card-border: rgba(71, 85, 105, 0.72);
+    --soft-bg: rgba(15, 23, 42, 0.88);
+    --soft-border: rgba(71, 85, 105, 0.82);
+    --success-soft-bg: rgba(6, 78, 59, 0.48);
+    --success-soft-border: rgba(16, 185, 129, 0.42);
+    --success-soft-text: #d1fae5;
+    --warn-soft-bg: rgba(120, 53, 15, 0.46);
+    --warn-soft-border: rgba(251, 191, 36, 0.38);
+    --warn-soft-text: #fde68a;
+    --danger-soft-bg: rgba(127, 29, 29, 0.46);
+    --danger-soft-border: rgba(251, 113, 133, 0.38);
+    --danger-soft-text: #fecdd3;
+    --muted-text: #cbd5e1;
+    --strong-text: #f8fafc;
+    --field-bg: rgba(15, 23, 42, 0.92);
+    --field-border: rgba(71, 85, 105, 0.82);
+    --secondary-action: #1d4ed8;
+    --secondary-action-hover: #2563eb;
+  }
+
+  body {
+    background: var(--page-bg);
+    color: var(--page-fg);
+  }
+
+  .shadow-card,
+  main section,
+  main article,
+  main aside,
+  main details {
+    background-color: rgba(15, 23, 42, 0.82) !important;
+    border-color: rgba(148, 163, 184, 0.22) !important;
+    box-shadow:
+      0 28px 60px rgba(2, 6, 23, 0.45),
+      0 8px 24px rgba(14, 165, 233, 0.1);
+  }
+
+  .surface-soft {
+    background: linear-gradient(180deg, rgba(12, 19, 32, 0.95), rgba(15, 23, 42, 0.88));
+  }
+
+  .surface-positive {
+    background: linear-gradient(180deg, rgba(6, 78, 59, 0.78), rgba(6, 95, 70, 0.54));
+  }
+
+  main h1,
+  main h2,
+  main h3,
+  main h4,
+  main strong,
+  main summary,
+  main label {
+    color: var(--strong-text) !important;
+  }
+
+  input,
+  select,
+  textarea {
+    border-color: var(--field-border);
+    background: var(--field-bg);
+    color: var(--strong-text);
+  }
+
+  input::placeholder,
+  textarea::placeholder {
+    color: #94a3b8;
+  }
+}
