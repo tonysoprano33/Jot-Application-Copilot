@@ -1,5 +1,5 @@
 import type { Prisma } from "@prisma/client";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { answerTemplateKeys, answerTemplateMeta } from "@/lib/answer-templates";
 import { AutopilotPanel } from "@/components/autopilot-panel";
 import { FormSubmitButton } from "@/components/form-submit-button";
@@ -130,11 +130,6 @@ type GuidePhase = {
   tone: "good" | "warn" | "neutral";
 };
 
-type WorkspaceNavItem = {
-  view: DashboardView;
-  label: string;
-};
-
 type DashboardView = "dashboard" | "setup" | "jobs" | "automation" | "history";
 type SetupStage = "core" | "cv" | "evidence";
 type JobsStage = "intake" | "list" | "review";
@@ -143,6 +138,12 @@ type Locale = "es" | "en";
 type ShortcutItem = {
   href: string;
   label: string;
+};
+
+type UiFeedback = {
+  tone: "success" | "warn" | "error" | "info";
+  message: string;
+  createdAt: number;
 };
 
 type WorkflowStep = {
@@ -309,8 +310,11 @@ export default async function HomePage({
   searchParams?: Promise<DashboardSearchParams>;
 }) {
   const params = (await searchParams) ?? {};
-  const locale = detectLocale((await headers()).get("accept-language"));
+  const requestHeaders = await headers();
+  const locale = detectLocale(requestHeaders.get("accept-language"));
+  const feedbackCookie = (await cookies()).get("jobcopilot-ui-feedback")?.value;
   const copy = getUiCopy(locale);
+  const uiFeedback = parseUiFeedback(feedbackCookie);
   const { profile, jobs, runs, savedSearches, staleStartedApplications, dbReady } = await getDashboardData();
   const activeView = normalizeDashboardView(params.view, dbReady);
   const activeSetupStage = normalizeSetupStage(params.setupStage);
@@ -438,13 +442,6 @@ export default async function HomePage({
     jobs.length === 0 &&
     savedSearches.length === 0 &&
     runs.length === 0;
-  const workspaceNav: WorkspaceNavItem[] = [
-    { view: "dashboard", label: copy.nav.home },
-    { view: "setup", label: copy.nav.setup },
-    { view: "jobs", label: copy.nav.jobs },
-    { view: "automation", label: copy.nav.automation },
-    { view: "history", label: copy.nav.history },
-  ];
   const toplineMetrics = dbReady
     ? metrics.totals
     : {
@@ -1068,8 +1065,19 @@ export default async function HomePage({
       </section>
 
       {dbReady ? (
-        <WorkflowRail steps={workflowSteps} nextLabel={`${locale === "en" ? "Next:" : "Siguiente:"} ${nextWorkflowStep.label}`} />
+        <WorkflowRail
+          title={locale === "en" ? "Move through the app from here" : "Muévete por la app desde acá"}
+          copy={
+            locale === "en"
+              ? "This is the main navigation. Use these five blocks to move between home, setup, jobs, automation, and history."
+              : "Esta es la navegación principal. Usa estos cinco bloques para moverte entre inicio, configuración, vacantes, automatización e historial."
+          }
+          steps={workflowSteps}
+          nextLabel={`${locale === "en" ? "Next:" : "Siguiente:"} ${nextWorkflowStep.label}`}
+        />
       ) : null}
+
+      {uiFeedback ? <UiFeedbackBanner tone={uiFeedback.tone} message={uiFeedback.message} /> : null}
 
       {isSampleWorkspace && activeView === "dashboard" ? (
         <section className="rounded-[2rem] border border-amber-200 bg-amber-50/85 p-6 shadow-card">
@@ -1274,33 +1282,10 @@ export default async function HomePage({
         </section>
       ) : null}
 
-      {dbReady ? (
-        <section className="rounded-[2rem] border border-white/70 bg-white/85 p-5 shadow-card">
-          <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
-            <span className="text-xs font-semibold uppercase tracking-[0.24em] text-slate-500">{locale === "en" ? "Sections" : "Secciones"}</span>
-            <div className="flex flex-wrap gap-3">
-              {workspaceNav.map((item) => (
-                <a
-                  key={item.view}
-                  className={`inline-flex max-w-full items-center justify-center rounded-full px-3 py-2 text-[13px] font-semibold sm:px-4 sm:text-sm ${
-                    activeView === item.view
-                      ? "bg-sky-700 text-white"
-                      : "border border-slate-200 text-slate-700 hover:border-slate-400"
-                  }`}
-                  href={viewPath(item.view)}
-                >
-                  {item.label}
-                </a>
-              ))}
-            </div>
-          </div>
-        </section>
-      ) : null}
-
       {viewShortcuts.length > 0 ? (
         <section className="rounded-[1.75rem] border border-white/70 bg-white/85 p-4 shadow-card">
           <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
-            <span className="text-xs font-semibold uppercase tracking-[0.24em] text-slate-500">{locale === "en" ? "On this view" : "En esta vista"}</span>
+            <span className="text-xs font-semibold uppercase tracking-[0.24em] text-slate-500">{locale === "en" ? "View shortcuts" : "Atajos de esta vista"}</span>
             <div className="flex flex-wrap gap-3">
               {viewShortcuts.map((item) => (
                 <a
@@ -1674,35 +1659,7 @@ export default async function HomePage({
         {!profile ? (
           <EmptyBlock message="Primero guarda el perfil para poder cargar tus CVs." />
         ) : (
-          <div className="mt-6 grid gap-6 xl:items-start xl:grid-cols-[0.85fr_1.15fr]">
-            <article className="rounded-[1.5rem] border border-emerald-200 bg-emerald-50/80 p-5">
-              <p className="text-sm font-semibold text-slate-950">Biblioteca de CVs</p>
-              <p className="mt-2 text-sm leading-6 text-slate-700">
-                Tener varios CVs suma, no ensucia. La clave es dejarlos ordenados por enfoque e idioma para que la app elija mejor segun la vacante.
-              </p>
-              <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                <AutomationLine label="Variantes guardadas" value={`${cvVariants.length}`} tone={cvVariants.length > 0 ? "good" : "warn"} />
-                <AutomationLine
-                  label="CV por defecto"
-                  value={defaultCvVariant ? defaultCvVariant.label : "todavia sin CV por defecto"}
-                  tone={defaultCvVariant ? "good" : "warn"}
-                />
-                <AutomationLine
-                  label="Enfoques cubiertos"
-                  value={cvTrackSummary.length > 0 ? cvTrackSummary.join(" + ") : "ninguno todavia"}
-                  tone={cvTrackSummary.length > 0 ? "good" : "neutral"}
-                />
-                <AutomationLine
-                  label="Idiomas cargados"
-                  value={cvLanguageSummary.length > 0 ? cvLanguageSummary.join(" + ") : "ninguno todavia"}
-                  tone={cvLanguageSummary.length > 0 ? "good" : "neutral"}
-                />
-              </div>
-              <div className="mt-4 rounded-[1.2rem] border border-emerald-200 bg-white/80 p-4 text-sm leading-6 text-slate-600">
-                Tus PDFs quedan guardados localmente en esta PC. Aunque cierres la app, siguen disponibles para futuras postulaciones.
-              </div>
-            </article>
-
+          <div className="mt-6 grid gap-6">
             <details className="rounded-[1.5rem] border border-slate-200 bg-slate-50/80 p-5" open={profile.cvVariants.length === 0}>
               <summary className="cursor-pointer list-none text-sm font-semibold text-slate-950">
                 Agregar otro CV
@@ -1739,59 +1696,91 @@ export default async function HomePage({
                 <p className="text-sm leading-6 text-slate-500">
                   Lo normal es subir el PDF aca. La ruta manual queda solo como opcion de respaldo si ya tenes el archivo en disco.
                 </p>
-                <button className="rounded-full bg-emerald-600 px-5 py-3 text-sm font-semibold text-white hover:bg-emerald-500">
-                  Agregar variante
-                </button>
+                <FormSubmitButton
+                  className="rounded-full bg-emerald-600 px-5 py-3 text-sm font-semibold text-white hover:bg-emerald-500"
+                  idleLabel="Agregar variante"
+                  pendingLabel="Guardando CV..."
+                />
               </form>
             </details>
 
-            <div className="grid gap-4">
-              {profile.cvVariants.length === 0 ? (
-                <EmptyBlock message="Todavia no hay variantes de CV. Carga al menos una opcion para automatizacion o datos." />
-              ) : (
-                profile.cvVariants.map((variant) => (
-                  <article
-                    key={variant.id}
-                    className="flex flex-col gap-4 rounded-[1.5rem] border border-slate-200 bg-white p-5 md:flex-row md:items-center md:justify-between"
-                  >
-                    <div className="space-y-2">
-                      <div className="flex flex-wrap gap-2">
-                        <span className="rounded-full bg-slate-950 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-white">
-                          {variant.label}
-                        </span>
-                        <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-700">
-                          {variant.track}
-                        </span>
-                        <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-700">
-                          {variant.language}
-                        </span>
-                        {variant.isDefault ? (
-                          <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-700">
-                            CV por defecto
+            <div className="grid gap-6 xl:items-start xl:grid-cols-[0.78fr_1.22fr]">
+              <article className="rounded-[1.5rem] border border-emerald-200 bg-emerald-50/80 p-5">
+                <p className="text-sm font-semibold text-slate-950">Biblioteca de CVs</p>
+                <p className="mt-2 text-sm leading-6 text-slate-700">
+                  Tener varios CVs suma, no ensucia. La clave es dejarlos ordenados por enfoque e idioma para que la app elija mejor segun la vacante.
+                </p>
+                <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-1">
+                  <AutomationLine label="Variantes guardadas" value={`${cvVariants.length}`} tone={cvVariants.length > 0 ? "good" : "warn"} />
+                  <AutomationLine
+                    label="CV por defecto"
+                    value={defaultCvVariant ? defaultCvVariant.label : "todavia sin CV por defecto"}
+                    tone={defaultCvVariant ? "good" : "warn"}
+                  />
+                  <AutomationLine
+                    label="Enfoques cubiertos"
+                    value={cvTrackSummary.length > 0 ? cvTrackSummary.join(" + ") : "ninguno todavia"}
+                    tone={cvTrackSummary.length > 0 ? "good" : "neutral"}
+                  />
+                  <AutomationLine
+                    label="Idiomas cargados"
+                    value={cvLanguageSummary.length > 0 ? cvLanguageSummary.join(" + ") : "ninguno todavia"}
+                    tone={cvLanguageSummary.length > 0 ? "good" : "neutral"}
+                  />
+                </div>
+                <div className="mt-4 rounded-[1.2rem] border border-emerald-200 bg-white/80 p-4 text-sm leading-6 text-slate-600">
+                  Tus PDFs quedan guardados localmente en esta PC. Aunque cierres la app, siguen disponibles para futuras postulaciones.
+                </div>
+              </article>
+
+              <div className="grid gap-4">
+                {profile.cvVariants.length === 0 ? (
+                  <EmptyBlock message="Todavia no hay variantes de CV. Carga al menos una opcion para automatizacion o datos." />
+                ) : (
+                  profile.cvVariants.map((variant) => (
+                    <article
+                      key={variant.id}
+                      className="flex flex-col gap-4 rounded-[1.5rem] border border-slate-200 bg-white p-5 md:flex-row md:items-center md:justify-between"
+                    >
+                      <div className="space-y-2">
+                        <div className="flex flex-wrap gap-2">
+                          <span className="rounded-full bg-slate-950 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-white">
+                            {variant.label}
                           </span>
+                          <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-700">
+                            {variant.track}
+                          </span>
+                          <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-700">
+                            {variant.language}
+                          </span>
+                          {variant.isDefault ? (
+                            <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-700">
+                              CV por defecto
+                            </span>
+                          ) : null}
+                        </div>
+                        <p className="text-sm text-slate-600">{variant.filePath}</p>
+                        {variant.filePath.startsWith("public/") ? (
+                          <a
+                            className="text-sm font-medium text-emerald-700 hover:underline"
+                            href={`/${variant.filePath.replace(/^public\//, "")}`}
+                            target="_blank"
+                            rel="noreferrer"
+                          >
+                            Abrir PDF
+                          </a>
                         ) : null}
                       </div>
-                      <p className="text-sm text-slate-600">{variant.filePath}</p>
-                      {variant.filePath.startsWith("public/") ? (
-                        <a
-                          className="text-sm font-medium text-emerald-700 hover:underline"
-                          href={`/${variant.filePath.replace(/^public\//, "")}`}
-                          target="_blank"
-                          rel="noreferrer"
-                        >
-                          Abrir PDF
-                        </a>
-                      ) : null}
-                    </div>
-                    <form action={deleteCvVariant}>
-                      <input type="hidden" name="variantId" value={variant.id} />
-                      <button className="rounded-full border border-rose-200 px-4 py-2 text-sm font-semibold text-rose-700 hover:border-rose-400">
-                        Eliminar
-                      </button>
-                    </form>
-                  </article>
-                ))
-              )}
+                      <form action={deleteCvVariant}>
+                        <input type="hidden" name="variantId" value={variant.id} />
+                        <button className="rounded-full border border-rose-200 px-4 py-2 text-sm font-semibold text-rose-700 hover:border-rose-400">
+                          Eliminar
+                        </button>
+                      </form>
+                    </article>
+                  ))
+                )}
+              </div>
             </div>
           </div>
         )}
@@ -1997,7 +1986,7 @@ export default async function HomePage({
         />
 
         {profile ? (
-          <div id="automation-hub" className="mt-6 rounded-[1.5rem] border border-emerald-200 bg-emerald-50/75 p-4">
+          <div id="automation-hub" className="mt-6 rounded-[1.5rem] border border-slate-200 bg-slate-50/75 p-4 dark:border-emerald-700/35 dark:bg-slate-900/88">
             <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
               <div>
                 <p className="text-sm font-semibold text-slate-950">Tanda de postulacion</p>
@@ -2007,14 +1996,18 @@ export default async function HomePage({
               </div>
               <div className="flex flex-wrap gap-3">
                 <form action={previewOperationCycle}>
-                  <button className="rounded-full border border-emerald-300 px-5 py-3 text-sm font-semibold text-emerald-900 hover:border-emerald-500">
-                    Ver proxima tanda
-                  </button>
+                  <FormSubmitButton
+                    className="rounded-full border border-emerald-300 px-5 py-3 text-sm font-semibold text-emerald-900 hover:border-emerald-500 dark:border-emerald-500/40 dark:text-emerald-100"
+                    idleLabel="Ver proxima tanda"
+                    pendingLabel="Analizando proxima tanda..."
+                  />
                 </form>
                 <form action={triggerOperationCycle}>
-                  <button className="rounded-full bg-emerald-600 px-5 py-3 text-sm font-semibold text-white hover:bg-emerald-500">
-                    Correr tanda completa
-                  </button>
+                  <FormSubmitButton
+                    className="rounded-full bg-emerald-600 px-5 py-3 text-sm font-semibold text-white hover:bg-emerald-500"
+                    idleLabel="Correr tanda completa"
+                    pendingLabel="Corriendo tanda..."
+                  />
                 </form>
               </div>
             </div>
@@ -2029,22 +2022,29 @@ export default async function HomePage({
               <input type="hidden" name="profileId" value={profile.id} />
 
               <div
-                className={`rounded-[1.25rem] border p-4 text-sm leading-6 ${
-                  effectiveAutomationConfig.dryRun
-                    ? "border-amber-200 bg-amber-50/80 text-amber-950"
-                    : "border-emerald-200 bg-emerald-50/80 text-emerald-950"
+                className={`rounded-[1.25rem] border bg-white/85 p-4 text-sm leading-6 text-slate-700 dark:bg-slate-900/88 dark:text-slate-200 ${
+                  effectiveAutomationConfig.dryRun ? "border-amber-200 dark:border-amber-500/35" : "border-emerald-200 dark:border-emerald-500/35"
                 }`}
               >
-                <p className="font-semibold">{effectiveAutomationConfig.dryRun ? "Modo prueba activo" : "Envio real activo"}</p>
-                <p className="mt-1">
+                <span
+                  className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold uppercase tracking-wide ${
+                    effectiveAutomationConfig.dryRun
+                      ? "bg-amber-100 text-amber-900 dark:border dark:border-amber-500/35 dark:bg-amber-950/55 dark:text-amber-100"
+                      : "bg-emerald-100 text-emerald-900 dark:border dark:border-emerald-500/35 dark:bg-emerald-950/55 dark:text-emerald-100"
+                  }`}
+                >
+                  {effectiveAutomationConfig.dryRun ? "Modo prueba activo" : "Envio real activo"}
+                </span>
+                <p className="mt-3">
                   {effectiveAutomationConfig.dryRun
                     ? "La app puede buscar, puntuar y ensayar el flujo sin mandar la postulacion final."
                     : "La automatizacion ya puede enviar postulaciones reales cuando encuentre una vacante apta y el portal no frene el flujo."}
                 </p>
               </div>
 
-              <div className="rounded-[1.25rem] border border-emerald-200 bg-emerald-50/80 p-4 text-sm leading-6 text-emerald-900">
-                Empieza por lo minimo: define el modo de envio, guarda email y clave de LinkedIn, telefono y salario esperado. El resto lo puedes completar despues.
+              <div className="rounded-[1.25rem] border border-emerald-200 bg-white/85 p-4 text-sm leading-6 text-slate-700 dark:border-emerald-500/30 dark:bg-slate-900/88 dark:text-slate-200">
+                <p className="text-xs font-semibold uppercase tracking-[0.22em] text-emerald-700 dark:text-emerald-300">Base recomendada</p>
+                <p className="mt-2">Empieza por lo minimo: define el modo de envio, guarda email y clave de LinkedIn, telefono y salario esperado. El resto lo puedes completar despues.</p>
               </div>
 
               <div className="grid gap-3 sm:grid-cols-2">
@@ -2079,6 +2079,35 @@ export default async function HomePage({
                   type="number"
                 />
               </Field>
+
+              <div className="grid gap-4 md:grid-cols-2">
+                <Field label="Maximo de envios reales por hora (opcional)">
+                  <input
+                    name="autopilotHourlyLimit"
+                    defaultValue={profile.automationSettings?.autopilotHourlyLimit ?? ""}
+                    inputMode="numeric"
+                    min="1"
+                    max="60"
+                    placeholder="ej. 3"
+                    type="number"
+                  />
+                </Field>
+                <Field label="Maximo de envios reales por dia (opcional)">
+                  <input
+                    name="autopilotDailyLimit"
+                    defaultValue={profile.automationSettings?.autopilotDailyLimit ?? ""}
+                    inputMode="numeric"
+                    min="1"
+                    max="200"
+                    placeholder="ej. 20"
+                    type="number"
+                  />
+                </Field>
+              </div>
+
+              <div className="rounded-[1.25rem] border border-slate-200 bg-white/80 p-4 text-sm leading-6 text-slate-600">
+                Si completas estos cupos, la automatizacion continua respeta ese ritmo sola. Por ejemplo: 20 por dia, o 3 por hora y 20 por dia.
+              </div>
 
               <div className="grid gap-4 md:grid-cols-2">
                 <Field label="Email de LinkedIn">
@@ -2234,7 +2263,7 @@ export default async function HomePage({
                 </a>
               </article>
 
-              <article className="rounded-[1.5rem] border border-emerald-200 bg-emerald-50/75 p-5">
+              <article className="rounded-[1.5rem] border border-emerald-200 bg-white/90 p-5 dark:border-emerald-500/30 dark:bg-slate-900/88">
                 <p className="text-sm font-semibold text-slate-950">Confianza antes de enviar</p>
                 <p className="mt-2 text-sm leading-6 text-slate-700">
                   Esta lectura te dice si la app esta realmente lista para postular por vos o si todavia conviene seguir en modo controlado.
@@ -2259,7 +2288,7 @@ export default async function HomePage({
               </article>
 
               {latestOperationalIssue ? (
-                <article className="rounded-[1.5rem] border border-amber-200 bg-amber-50/80 p-5">
+                <article className="rounded-[1.5rem] border border-amber-200 bg-white/90 p-5 dark:border-amber-500/30 dark:bg-slate-900/88">
                   <p className="text-sm font-semibold text-slate-950">Ultimo freno detectado</p>
                   <p className="mt-3 text-base font-semibold text-slate-950">{latestOperationalIssue.title}</p>
                   <p className="mt-2 text-sm leading-6 text-slate-700">{latestOperationalIssue.detail}</p>
@@ -2273,7 +2302,7 @@ export default async function HomePage({
               ) : null}
 
               {staleStartedApplications > 0 ? (
-                <article className="rounded-[1.5rem] border border-amber-200 bg-amber-50/80 p-5">
+                <article className="rounded-[1.5rem] border border-amber-200 bg-white/90 p-5 dark:border-amber-500/30 dark:bg-slate-900/88">
                   <p className="text-sm font-semibold text-slate-950">Procesos trabados detectados</p>
                   <p className="mt-3 text-base font-semibold text-slate-950">
                     Hay {staleStartedApplications} postulacion{staleStartedApplications === 1 ? "" : "es"} que {staleStartedApplications === 1 ? "quedo" : "quedaron"} colgada{staleStartedApplications === 1 ? "" : "s"}.
@@ -2329,7 +2358,7 @@ export default async function HomePage({
               </article>
 
               {!playwrightReady ? (
-                <article className="rounded-[1.5rem] border border-emerald-200 bg-emerald-50/80 p-5">
+                <article className="rounded-[1.5rem] border border-emerald-200 bg-white/90 p-5 dark:border-emerald-500/30 dark:bg-slate-900/88">
                   <p className="text-sm font-semibold text-slate-950">Habilitar postulacion automatica</p>
                   <p className="mt-3 text-sm leading-6 text-slate-700">
                     Este paso es opcional hasta que quieras que la app complete formularios sola. Primero puedes usar el modo real, revisar vacantes y ajustar tu base.
@@ -2344,7 +2373,7 @@ export default async function HomePage({
                 </article>
               ) : null}
 
-              <article className="rounded-[1.5rem] border border-amber-200 bg-amber-50/80 p-5">
+              <article className="rounded-[1.5rem] border border-amber-200 bg-white/90 p-5 dark:border-amber-500/30 dark:bg-slate-900/88">
                 <p className="text-sm font-semibold text-slate-950">Si algo falla, que deberias ver</p>
                 <div className="mt-3 grid gap-2 text-sm leading-6 text-slate-700">
                   <p>1. La vacante cambia a revision o fallida en vez de quedar colgada.</p>
@@ -2657,7 +2686,7 @@ export default async function HomePage({
               <AutomationLine label="Tanda completa" value="importar + aplicar" tone="neutral" />
             </div>
 
-            <div className="mt-4 rounded-[1.25rem] border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-900">
+            <div className="mt-4 rounded-[1.25rem] border border-amber-200 bg-white/90 p-4 text-sm leading-6 text-slate-700 dark:border-amber-500/30 dark:bg-slate-900/88 dark:text-slate-200">
               {effectiveAutomationConfig.dryRun
                 ? "Ahora mismo la tanda corre en modo prueba. Si luego activas envio real, la app no reintenta sola vacantes ya iniciadas, frenadas, fallidas o enviadas."
                 : "Ahora mismo la tanda ya puede enviar postulaciones reales. La app no reintenta sola vacantes ya iniciadas, frenadas, fallidas o enviadas."}
@@ -2665,14 +2694,18 @@ export default async function HomePage({
 
             <div className="mt-4 flex flex-wrap justify-end gap-3">
               <form action={previewOperationCycle}>
-                <button className="rounded-full border border-slate-300 px-5 py-3 text-sm font-semibold text-slate-900 hover:border-slate-950">
-                  Ver proxima tanda
-                </button>
+                <FormSubmitButton
+                  className="rounded-full border border-slate-300 px-5 py-3 text-sm font-semibold text-slate-900 hover:border-slate-950"
+                  idleLabel="Ver proxima tanda"
+                  pendingLabel="Analizando proxima tanda..."
+                />
               </form>
               <form action={triggerOperationCycle}>
-                <button className="rounded-full bg-emerald-600 px-5 py-3 text-sm font-semibold text-white hover:bg-emerald-500">
-                  Correr tanda completa
-                </button>
+                <FormSubmitButton
+                  className="rounded-full bg-emerald-600 px-5 py-3 text-sm font-semibold text-white hover:bg-emerald-500"
+                  idleLabel="Correr tanda completa"
+                  pendingLabel="Corriendo tanda..."
+                />
               </form>
             </div>
 
@@ -2682,6 +2715,8 @@ export default async function HomePage({
                   enabled={profile.automationSettings.autopilotEnabled === true}
                   executeApply={profile.automationSettings.autopilotExecuteApply === true}
                   intervalMinutes={profile.automationSettings.autopilotIntervalMinutes ?? 15}
+                  hourlyLimit={profile.automationSettings.autopilotHourlyLimit ?? null}
+                  dailyLimit={profile.automationSettings.autopilotDailyLimit ?? null}
                   lastTickAt={profile.automationSettings.autopilotLastTickAt?.toISOString() ?? null}
                   lastStatus={profile.automationSettings.autopilotLastStatus ?? null}
                   lastMessage={profile.automationSettings.autopilotLastMessage ?? null}
@@ -2889,14 +2924,14 @@ export default async function HomePage({
                     <div className="flex flex-wrap gap-3">
                       <form action={triggerAutoApply}>
                         <input type="hidden" name="jobId" value={job.id} />
-                        <button
+                        <FormSubmitButton
                           className={`rounded-full px-5 py-3 text-sm font-semibold text-white ${
                             canApply ? "bg-emerald-600 hover:bg-emerald-500" : "bg-slate-300"
                           }`}
                           disabled={!canApply}
-                        >
-                          Aplicar
-                        </button>
+                          idleLabel="Aplicar"
+                          pendingLabel="Enviando postulacion..."
+                        />
                       </form>
 
                       <form action={rescoreJob}>
@@ -3098,9 +3133,11 @@ export default async function HomePage({
                       {score?.decision === "APPLY" && canRetryApply ? (
                         <form action={triggerAutoApply}>
                           <input type="hidden" name="jobId" value={job.id} />
-                          <button className="rounded-full bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-500">
-                            Reintentar postulacion
-                          </button>
+                          <FormSubmitButton
+                            className="rounded-full bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-500"
+                            idleLabel="Reintentar postulacion"
+                            pendingLabel="Reintentando..."
+                          />
                         </form>
                       ) : null}
                       {score?.decision === "APPLY" && !canRetryApply ? (
@@ -4115,21 +4152,35 @@ function CurrentStateStat({
 }
 
 function WorkflowRail({
+  title,
+  copy,
   steps,
   nextLabel,
 }: {
+  title: string;
+  copy: string;
   steps: WorkflowStep[];
   nextLabel: string;
 }) {
   return (
     <section className="rounded-[1.25rem] border border-white/70 bg-white/85 p-4 shadow-card dark:border-slate-700/70 dark:bg-slate-900/90">
-      <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
+      <div className="flex flex-col gap-5">
+        <div className="flex flex-col gap-3 xl:flex-row xl:items-end xl:justify-between">
+          <div className="space-y-2">
+            <p className="text-xs font-semibold uppercase tracking-[0.24em] text-slate-500 dark:text-slate-300">Flujo</p>
+            <h2 className="text-xl font-semibold tracking-tight text-slate-950 dark:text-slate-50">{title}</h2>
+            <p className="max-w-3xl text-sm leading-6 text-slate-600 dark:text-slate-300">{copy}</p>
+          </div>
+          <span className="inline-flex self-start rounded-xl bg-slate-950 px-4 py-2 text-sm font-semibold text-white dark:bg-sky-600 xl:self-center">
+            {nextLabel}
+          </span>
+        </div>
+
         <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <span className="mr-1 text-xs font-semibold uppercase tracking-[0.24em] text-slate-500 dark:text-slate-300">Flujo</span>
           {steps.map((step, index) => (
             <a
               key={step.label}
-              className={`group inline-flex min-w-[8.5rem] items-center gap-3 rounded-xl border px-3 py-2 text-sm transition ${
+              className={`group inline-flex min-w-[9.5rem] flex-1 items-center gap-3 rounded-xl border px-3 py-3 text-sm transition sm:flex-none ${
                 step.active
                   ? "border-sky-700 bg-sky-700 text-white dark:border-sky-500 dark:bg-sky-600"
                   : step.status === "ok"
@@ -4141,7 +4192,7 @@ function WorkflowRail({
               href={step.href}
             >
               <span
-                className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${
+                className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${
                   step.active
                     ? "bg-white text-sky-800"
                     : step.status === "ok"
@@ -4162,10 +4213,33 @@ function WorkflowRail({
             </a>
           ))}
         </div>
-        <span className="inline-flex self-start rounded-xl bg-slate-950 px-4 py-2 text-sm font-semibold text-white dark:bg-sky-600 xl:self-center">
-          {nextLabel}
-        </span>
       </div>
+    </section>
+  );
+}
+
+function UiFeedbackBanner({
+  tone,
+  message,
+}: {
+  tone: "success" | "warn" | "error" | "info";
+  message: string;
+}) {
+  const className =
+    tone === "success"
+      ? "border-emerald-200 bg-emerald-50 text-emerald-950 dark:border-emerald-700/60 dark:bg-emerald-950/60 dark:text-emerald-100"
+      : tone === "warn"
+        ? "border-amber-200 bg-amber-50 text-amber-950 dark:border-amber-700/60 dark:bg-amber-950/60 dark:text-amber-100"
+        : tone === "error"
+          ? "border-rose-200 bg-rose-50 text-rose-950 dark:border-rose-700/60 dark:bg-rose-950/60 dark:text-rose-100"
+          : "border-sky-200 bg-sky-50 text-sky-950 dark:border-sky-700/60 dark:bg-sky-950/60 dark:text-sky-100";
+
+  return (
+    <section className={`rounded-[1.4rem] border px-5 py-4 shadow-card ${className}`}>
+      <p className="text-sm font-semibold">
+        {tone === "success" ? "Listo" : tone === "warn" ? "Atencion" : tone === "error" ? "No se pudo completar" : "Actualizacion"}
+      </p>
+      <p className="mt-1 text-sm leading-6">{message}</p>
     </section>
   );
 }
@@ -4331,6 +4405,27 @@ function ActionTile({
 
 function detectLocale(acceptLanguage: string | null): Locale {
   return acceptLanguage?.toLowerCase().startsWith("en") ? "en" : "es";
+}
+
+function parseUiFeedback(raw: string | undefined): UiFeedback | null {
+  if (!raw) {
+    return null;
+  }
+
+  try {
+    const parsed = JSON.parse(raw) as UiFeedback;
+    if (!parsed?.message || typeof parsed.createdAt !== "number") {
+      return null;
+    }
+
+    if (Date.now() - parsed.createdAt > 1000 * 60 * 10) {
+      return null;
+    }
+
+    return parsed;
+  } catch {
+    return null;
+  }
 }
 
 function getUiCopy(locale: Locale) {

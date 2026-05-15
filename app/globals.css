@@ -178,15 +178,15 @@ a[class*="hover:bg-slate-800"]:hover {
     --card-border: rgba(71, 85, 105, 0.72);
     --soft-bg: rgba(15, 23, 42, 0.88);
     --soft-border: rgba(71, 85, 105, 0.82);
-    --success-soft-bg: rgba(6, 78, 59, 0.48);
-    --success-soft-border: rgba(16, 185, 129, 0.42);
-    --success-soft-text: #d1fae5;
-    --warn-soft-bg: rgba(120, 53, 15, 0.46);
-    --warn-soft-border: rgba(251, 191, 36, 0.38);
-    --warn-soft-text: #fde68a;
-    --danger-soft-bg: rgba(127, 29, 29, 0.46);
-    --danger-soft-border: rgba(251, 113, 133, 0.38);
-    --danger-soft-text: #fecdd3;
+    --success-soft-bg: rgba(12, 32, 28, 0.9);
+    --success-soft-border: rgba(52, 211, 153, 0.34);
+    --success-soft-text: #ecfdf5;
+    --warn-soft-bg: rgba(49, 35, 16, 0.9);
+    --warn-soft-border: rgba(251, 191, 36, 0.34);
+    --warn-soft-text: #fef3c7;
+    --danger-soft-bg: rgba(63, 24, 34, 0.9);
+    --danger-soft-border: rgba(251, 113, 133, 0.34);
+    --danger-soft-text: #ffe4e6;
     --muted-text: #cbd5e1;
     --strong-text: #f8fafc;
     --field-bg: rgba(15, 23, 42, 0.92);
@@ -217,7 +217,7 @@ a[class*="hover:bg-slate-800"]:hover {
   }
 
   .surface-positive {
-    background: linear-gradient(180deg, rgba(6, 78, 59, 0.78), rgba(6, 95, 70, 0.54));
+    background: linear-gradient(180deg, rgba(11, 46, 39, 0.96), rgba(10, 35, 31, 0.92));
   }
 
   main h1,
